@@ -101,3 +101,34 @@ class Enrollment(models.Model):
 #class Submission(models.Model):
 #    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
 #    choices = models.ManyToManyField(Choice)
+
+# A question belongs to a course and has many choices
+class Question(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    content = models.CharField(max_length=200)
+    grade = models.IntegerField(default=50)
+
+    def __str__(self):
+        return "Question: " + self.content
+
+    # True if the learner selected all the correct choices and no wrong ones
+    def is_get_score(self, selected_ids):
+        correct = set(self.choice_set.filter(is_correct=True).values_list('id', flat=True))
+        selected = set(self.choice_set.filter(id__in=selected_ids).values_list('id', flat=True))
+        return correct == selected
+
+
+# A choice belongs to a question
+class Choice(models.Model):
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
+    content = models.CharField(max_length=200)
+    is_correct = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.content
+
+
+# A submission stores the choices a learner selected in an exam
+class Submission(models.Model):
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    choices = models.ManyToManyField(Choice)
