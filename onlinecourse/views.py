@@ -1,3 +1,4 @@
+from .models import Choice, Submission
 from django.shortcuts import render
 from django.http import HttpResponseRedirect
 # <HINT> Import any new Models here
@@ -132,5 +133,36 @@ def extract_answers(request):
         # Calculate the total score
 #def show_exam_result(request, course_id, submission_id):
 
+def submit(request, course_id):
+    if not request.user.is_authenticated:
+        return redirect('onlinecourse:login')
+    course = get_object_or_404(Course, pk=course_id)
+    enrollment = get_object_or_404(Enrollment, user=request.user, course=course)
+
+    # Save the choices the learner selected
+    submission = Submission.objects.create(enrollment=enrollment)
+    selected_ids = extract_answers(request)
+    submission.choices.set(Choice.objects.filter(id__in=selected_ids))
+
+    return HttpResponseRedirect(reverse(viewname='onlinecourse:show_exam_result',
+                                        args=(course.id, submission.id)))
+
+
+def show_exam_result(request, course_id, submission_id):
+    course = get_object_or_404(Course, pk=course_id)
+    submission = get_object_or_404(Submission, pk=submission_id)
+    selected_ids = list(submission.choices.values_list('id', flat=True))
+
+    # Add up the grades of the questions answered correctly
+    total = 0
+    earned = 0
+    for question in course.question_set.all():
+        total += question.grade
+        if question.is_get_score(selected_ids):
+            earned += question.grade
+    grade = round(earned * 100 / total) if total > 0 else 0
+
+    context = {'course': course, 'selected_ids': selected_ids, 'grade': grade}
+    return render(request, 'onlinecourse/exam_result_bootstrap.html', context)
 
 
